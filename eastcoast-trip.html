@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>美东10日 · 三兄弟之旅</title>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Noto+Serif+SC:wght@300;400;600&family=DM+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
   :root {
     --ink: #1a1410;
@@ -694,6 +696,89 @@
     color: var(--ink);
   }
 
+  /* NAV BUTTON */
+  .map-nav-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: 0.5rem;
+    padding: 0.15rem 0.5rem;
+    background: rgba(30,58,95,0.08);
+    color: var(--navy);
+    border-radius: 999px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.05em;
+    text-decoration: none;
+    vertical-align: middle;
+    transition: background 0.2s, color 0.2s;
+    white-space: nowrap;
+  }
+  .map-nav-btn:hover {
+    background: var(--navy);
+    color: white;
+  }
+  .food-nav-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    margin-left: 0.4rem;
+    padding: 0.12rem 0.45rem;
+    background: rgba(200,149,42,0.12);
+    color: var(--gold);
+    border-radius: 999px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.58rem;
+    text-decoration: none;
+    vertical-align: middle;
+    transition: background 0.2s, color 0.2s;
+    white-space: nowrap;
+  }
+  .food-nav-btn:hover {
+    background: var(--gold);
+    color: white;
+  }
+
+  /* ROUTE MAP */
+  .route-map-section {
+    margin-bottom: 3rem;
+  }
+  .route-map-section h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.35rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+  }
+  #trip-map {
+    width: 100%;
+    height: 480px;
+    border-radius: 3px;
+    border: 1px solid rgba(26,20,16,0.1);
+    z-index: 0;
+  }
+  .leaflet-popup-content-wrapper {
+    border-radius: 3px;
+    font-family: 'Noto Serif SC', serif;
+    font-size: 0.82rem;
+  }
+  .leaflet-popup-content strong {
+    font-size: 0.9rem;
+    display: block;
+    margin-bottom: 0.3rem;
+  }
+  .popup-nav {
+    display: inline-block;
+    margin-top: 0.5rem;
+    padding: 0.25rem 0.65rem;
+    background: var(--navy);
+    color: white;
+    border-radius: 999px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem;
+    text-decoration: none;
+  }
+  .popup-nav:hover { background: var(--rust); }
+
   /* BUDGET */
   .budget-section {
     margin: 5rem 0;
@@ -1042,6 +1127,13 @@
         </div>
       </div>
     </div>
+    <!-- ROUTE MAP -->
+    <div class="panel-card route-map-section">
+      <p class="panel-eyebrow">Interactive Route Map</p>
+      <h3>全程路线可视化地图</h3>
+      <div id="trip-map"></div>
+    </div>
+
   </section>
 
   <!-- WASHINGTON DC -->
@@ -1601,6 +1693,7 @@
 </footer>
 
 <script>
+  /* ── 城市互动路线图 ── */
   const cityDetails = {
     dc: '<strong>华盛顿 DC：</strong>博物馆和纪念碑集中，适合步行+地铁。晚上国家广场漂亮，但别往空旷偏僻街区走。',
     philly: '<strong>费城：</strong>独立历史区紧凑，半天效率很高。South Street 热闹但夜里注意饮酒人群和随身物品。',
@@ -1616,6 +1709,7 @@
     });
   });
 
+  /* ── 天气卡 ── */
   document.querySelectorAll('.weather-card').forEach((card) => {
     card.addEventListener('click', () => {
       document.querySelectorAll('.weather-card').forEach((item) => item.classList.remove('active'));
@@ -1624,6 +1718,7 @@
     });
   });
 
+  /* ── 景点筛选 ── */
   document.querySelectorAll('.filter-btn').forEach((button) => {
     button.addEventListener('click', () => {
       const filter = button.dataset.filter;
@@ -1635,12 +1730,164 @@
     });
   });
 
+  /* ── 景点展开 ── */
   document.querySelectorAll('.detail-toggle').forEach((button) => {
     button.addEventListener('click', () => {
       const card = button.closest('.attraction-card');
       card.classList.toggle('open');
       button.textContent = card.classList.contains('open') ? '收起玩法' : '展开玩法';
     });
+  });
+
+  /* ── 导航按钮：所有景点 ── */
+  const cityCtx = {
+    dc:     'Washington DC',
+    philly: 'Philadelphia PA',
+    nyc:    'New York City',
+    boston: 'Boston MA'
+  };
+
+  // 从 .day-card 的 class 推断当前城市
+  function getCityForCard(el) {
+    const card = el.closest('.day-card');
+    if (!card) return '';
+    for (const c of ['dc','philly','nyc','boston']) {
+      if (card.classList.contains(c)) return cityCtx[c];
+    }
+    return '';
+  }
+
+  document.querySelectorAll('.spot-name').forEach((el) => {
+    const placeName = el.textContent.trim();
+    const city = getCityForCard(el);
+    const query = encodeURIComponent(placeName + (city ? ', ' + city : ''));
+    const a = document.createElement('a');
+    a.href = `https://maps.google.com/?q=${query}`;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.className = 'map-nav-btn';
+    a.textContent = '📍 导航';
+    el.appendChild(a);
+  });
+
+  /* ── 导航按钮：餐厅 ── */
+  document.querySelectorAll('.food-bar .food-text strong').forEach((el) => {
+    const raw = el.textContent.trim();
+    // 去掉"晚餐："等前缀，取餐厅名
+    const name = raw.replace(/^[^：:]+[：:]\s*/, '').split('—')[0].trim();
+    if (!name) return;
+    const city = getCityForCard(el);
+    const query = encodeURIComponent(name + (city ? ', ' + city : ''));
+    const a = document.createElement('a');
+    a.href = `https://maps.google.com/?q=${query}`;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.className = 'food-nav-btn';
+    a.textContent = '📍 导航';
+    el.after(a);
+  });
+
+  /* ── Leaflet 全程地图 ── */
+  const map = L.map('trip-map', { zoomControl: true }).setView([40.5, -75.5], 6);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    maxZoom: 18
+  }).addTo(map);
+
+  // 城市颜色
+  const colors = { dc: '#c4522a', philly: '#c8952a', nyc: '#1e3a5f', boston: '#5a7a5e' };
+
+  function cityIcon(color) {
+    return L.divIcon({
+      className: '',
+      html: `<div style="width:18px;height:18px;border-radius:50%;background:${color};border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.3)"></div>`,
+      iconSize: [18, 18],
+      iconAnchor: [9, 9]
+    });
+  }
+
+  function spotIcon(color) {
+    return L.divIcon({
+      className: '',
+      html: `<div style="width:10px;height:10px;border-radius:50%;background:${color};border:2px solid white;box-shadow:0 1px 4px rgba(0,0,0,0.25);opacity:0.85"></div>`,
+      iconSize: [10, 10],
+      iconAnchor: [5, 5]
+    });
+  }
+
+  function mapsUrl(name, lat, lng) {
+    return `https://maps.google.com/?q=${lat},${lng}`;
+  }
+
+  function popup(name, lat, lng) {
+    return `<strong>${name}</strong><br><a class="popup-nav" href="${mapsUrl(name,lat,lng)}" target="_blank" rel="noopener">📍 打开导航</a>`;
+  }
+
+  // 城市主节点
+  const cities = [
+    { name: '华盛顿 DC',   lat: 38.8951, lng: -77.0364, city: 'dc',     days: 'Day 1–3' },
+    { name: '费城',        lat: 39.9526, lng: -75.1652, city: 'philly', days: 'Day 3–4' },
+    { name: '纽约',        lat: 40.7128, lng: -74.0060, city: 'nyc',    days: 'Day 4–8' },
+    { name: '波士顿',      lat: 42.3601, lng: -71.0589, city: 'boston', days: 'Day 8–10'}
+  ];
+
+  cities.forEach(c => {
+    L.marker([c.lat, c.lng], { icon: cityIcon(colors[c.city]), zIndexOffset: 100 })
+      .addTo(map)
+      .bindPopup(`<strong>${c.name}</strong><br><span style="font-size:0.75rem;color:#8a7f72">${c.days}</span><br><a class="popup-nav" href="https://maps.google.com/?q=${c.lat},${c.lng}" target="_blank" rel="noopener">📍 打开导航</a>`);
+  });
+
+  // 路线连线
+  const routeLine = [
+    [38.8951, -77.0364],
+    [39.9526, -75.1652],
+    [40.7128, -74.0060],
+    [42.3601, -71.0589]
+  ];
+  L.polyline(routeLine, { color: '#c8952a', weight: 2.5, opacity: 0.6, dashArray: '6 4' }).addTo(map);
+
+  // 景点小点
+  const spots = [
+    // DC
+    { name: '国家广场',           lat: 38.8893, lng: -77.0367, city: 'dc' },
+    { name: '林肯纪念堂',         lat: 38.8893, lng: -77.0502, city: 'dc' },
+    { name: '国家自然历史博物馆',  lat: 38.8913, lng: -77.0261, city: 'dc' },
+    { name: '国家航空航天博物馆',  lat: 38.8882, lng: -77.0199, city: 'dc' },
+    { name: '国会山',             lat: 38.8899, lng: -77.0091, city: 'dc' },
+    { name: "Ben's Chili Bowl",  lat: 38.9177, lng: -77.0232, city: 'dc' },
+    { name: 'Old Ebbitt Grill',  lat: 38.8976, lng: -77.0365, city: 'dc' },
+    // Philly
+    { name: '自由钟',             lat: 39.9494, lng: -75.1503, city: 'philly' },
+    { name: '独立厅',             lat: 39.9489, lng: -75.1500, city: 'philly' },
+    { name: 'South Street',      lat: 39.9383, lng: -75.1487, city: 'philly' },
+    { name: '费城艺术博物馆',      lat: 39.9656, lng: -75.1810, city: 'philly' },
+    { name: "Pat's King of Steaks", lat: 39.9317, lng: -75.1591, city: 'philly' },
+    // NYC
+    { name: '时代广场',           lat: 40.7580, lng: -73.9855, city: 'nyc' },
+    { name: '中央公园',           lat: 40.7851, lng: -73.9683, city: 'nyc' },
+    { name: '洛克菲勒中心',        lat: 40.7587, lng: -73.9787, city: 'nyc' },
+    { name: '大都会博物馆',        lat: 40.7794, lng: -73.9632, city: 'nyc' },
+    { name: "Katz's Deli",       lat: 40.7223, lng: -73.9874, city: 'nyc' },
+    { name: '自由女神像',          lat: 40.6892, lng: -74.0445, city: 'nyc' },
+    { name: '9/11 纪念馆',        lat: 40.7115, lng: -74.0134, city: 'nyc' },
+    { name: '布鲁克林大桥',        lat: 40.7061, lng: -73.9969, city: 'nyc' },
+    { name: '高线公园',            lat: 40.7480, lng: -74.0048, city: 'nyc' },
+    { name: "Joe's Pizza",       lat: 40.7308, lng: -74.0020, city: 'nyc' },
+    // Boston
+    { name: '自由之路',            lat: 42.3554, lng: -71.0640, city: 'boston' },
+    { name: '哈佛大学',            lat: 42.3770, lng: -71.1167, city: 'boston' },
+    { name: 'MIT',               lat: 42.3601, lng: -71.0942, city: 'boston' },
+    { name: '波士顿美术博物馆',     lat: 42.3394, lng: -71.0942, city: 'boston' },
+    { name: '法纳尔厅 / 昆西市场', lat: 42.3601, lng: -71.0560, city: 'boston' },
+    { name: 'Union Oyster House', lat: 42.3609, lng: -71.0560, city: 'boston' },
+    { name: 'Legal Sea Foods',    lat: 42.3489, lng: -71.0664, city: 'boston' }
+  ];
+
+  spots.forEach(s => {
+    L.marker([s.lat, s.lng], { icon: spotIcon(colors[s.city]) })
+      .addTo(map)
+      .bindPopup(popup(s.name, s.lat, s.lng));
   });
 </script>
 
