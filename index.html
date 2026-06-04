@@ -3,11 +3,1893 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="refresh" content="0; url=./eastcoast-trip.html">
 <title>美东10日 · 三兄弟之旅</title>
-<link rel="canonical" href="./eastcoast-trip.html">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Noto+Serif+SC:wght@300;400;600&family=DM+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --ink: #1a1410;
+    --paper: #f5f0e8;
+    --cream: #ede8dc;
+    --rust: #c4522a;
+    --gold: #c8952a;
+    --sage: #5a7a5e;
+    --navy: #1e3a5f;
+    --muted: #8a7f72;
+    --dc: #c4522a;
+    --philly: #c8952a;
+    --nyc: #1e3a5f;
+    --boston: #5a7a5e;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Noto Serif SC', serif;
+    font-weight: 300;
+    overflow-x: hidden;
+  }
+
+  /* HEADER */
+  header {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 4rem 2rem;
+    position: relative;
+    background: var(--ink);
+    overflow: hidden;
+  }
+
+  header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 20% 50%, rgba(196,82,42,0.15) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgba(30,58,95,0.2) 0%, transparent 50%),
+      radial-gradient(ellipse at 60% 80%, rgba(90,122,94,0.1) 0%, transparent 40%);
+  }
+
+  .header-stamp {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.3em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 2rem;
+    opacity: 0;
+    animation: fadeUp 0.8s ease forwards 0.2s;
+  }
+
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(3rem, 10vw, 7rem);
+    font-weight: 900;
+    color: var(--paper);
+    line-height: 0.9;
+    letter-spacing: -0.02em;
+    opacity: 0;
+    animation: fadeUp 0.8s ease forwards 0.4s;
+  }
+
+  header h1 span {
+    display: block;
+    color: var(--rust);
+  }
+
+  .header-sub {
+    margin-top: 2rem;
+    font-size: 1rem;
+    color: rgba(245,240,232,0.6);
+    letter-spacing: 0.05em;
+    opacity: 0;
+    animation: fadeUp 0.8s ease forwards 0.6s;
+  }
+
+  .header-meta {
+    display: flex;
+    gap: 3rem;
+    margin-top: 3rem;
+    opacity: 0;
+    animation: fadeUp 0.8s ease forwards 0.8s;
+  }
+
+  .header-meta-item {
+    text-align: center;
+  }
+
+  .header-meta-item .num {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: var(--gold);
+    display: block;
+  }
+
+  .header-meta-item .label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .scroll-hint {
+    position: absolute;
+    bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    opacity: 0;
+    animation: fadeUp 0.8s ease forwards 1.2s;
+  }
+
+  .scroll-hint span {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .scroll-line {
+    width: 1px;
+    height: 40px;
+    background: linear-gradient(to bottom, var(--muted), transparent);
+    animation: scrollPulse 2s ease infinite 1.5s;
+  }
+
+  /* ROUTE BAR */
+  .route-bar {
+    background: var(--cream);
+    border-bottom: 1px solid rgba(26,20,16,0.1);
+    padding: 1.5rem 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .route-city {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 0.5rem 1rem;
+    cursor: pointer;
+    transition: color 0.2s;
+    text-decoration: none;
+    color: var(--muted);
+  }
+
+  .route-city:hover { color: var(--ink); }
+  .route-city.dc { color: var(--dc); }
+  .route-city.philly { color: var(--philly); }
+  .route-city.nyc { color: var(--nyc); }
+  .route-city.boston { color: var(--boston); }
+
+  .route-arrow {
+    color: var(--muted);
+    font-size: 0.8rem;
+    padding: 0 0.25rem;
+  }
+
+  /* MAIN CONTENT */
+  main {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 4rem 2rem;
+  }
+
+  /* CITY SECTION */
+  .city-section {
+    margin-bottom: 6rem;
+  }
+
+  .city-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 2rem;
+    margin-bottom: 3rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid rgba(26,20,16,0.12);
+  }
+
+  .city-number {
+    font-family: 'Playfair Display', serif;
+    font-size: 5rem;
+    font-weight: 900;
+    line-height: 1;
+    opacity: 0.08;
+    min-width: 80px;
+  }
+
+  .city-info { flex: 1; }
+
+  .city-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    padding: 0.25rem 0.75rem;
+    border-radius: 100px;
+    display: inline-block;
+    margin-bottom: 0.75rem;
+  }
+
+  .city-tag.dc { background: rgba(196,82,42,0.1); color: var(--dc); }
+  .city-tag.philly { background: rgba(200,149,42,0.1); color: var(--philly); }
+  .city-tag.nyc { background: rgba(30,58,95,0.1); color: var(--nyc); }
+  .city-tag.boston { background: rgba(90,122,94,0.1); color: var(--boston); }
+
+  .city-name {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 0.5rem;
+  }
+
+  .city-dates {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+  }
+
+  /* DAY CARDS */
+  .days-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .day-card {
+    display: grid;
+    grid-template-columns: 60px 1fr;
+    gap: 1.5rem;
+    padding: 1.5rem;
+    background: white;
+    border-radius: 2px;
+    border-left: 3px solid;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+
+  .day-card:hover {
+    transform: translateX(4px);
+    box-shadow: -4px 0 20px rgba(26,20,16,0.08);
+  }
+
+  .day-card.dc { border-color: var(--dc); }
+  .day-card.philly { border-color: var(--philly); }
+  .day-card.nyc { border-color: var(--nyc); }
+  .day-card.boston { border-color: var(--boston); }
+
+  .day-num {
+    text-align: center;
+  }
+
+  .day-num .d {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-transform: uppercase;
+    display: block;
+  }
+
+  .day-num .n {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1;
+    display: block;
+  }
+
+  .day-num .date {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--muted);
+    margin-top: 0.25rem;
+    display: block;
+  }
+
+  .day-content h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.2rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+  }
+
+  .spots {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .spot {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+  }
+
+  .spot-time {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    min-width: 55px;
+    padding-top: 0.1rem;
+    letter-spacing: 0.05em;
+  }
+
+  .spot-info {}
+
+  .spot-name {
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 0.2rem;
+  }
+
+  .spot-note {
+    font-size: 0.8rem;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .spot-note .tag {
+    display: inline-block;
+    padding: 0.1rem 0.5rem;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    border-radius: 100px;
+    margin-right: 0.3rem;
+    letter-spacing: 0.05em;
+  }
+
+  .tag.free { background: rgba(90,122,94,0.12); color: var(--sage); }
+  .tag.book { background: rgba(196,82,42,0.12); color: var(--rust); }
+  .tag.food { background: rgba(200,149,42,0.12); color: var(--gold); }
+
+  /* FOOD SECTION */
+  .food-bar {
+    margin-top: 1.5rem;
+    padding: 1rem 1.25rem;
+    background: var(--cream);
+    border-radius: 2px;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .food-bar .icon {
+    font-size: 1.2rem;
+    margin-top: 0.1rem;
+  }
+
+  .food-bar .food-text {
+    font-size: 0.85rem;
+    line-height: 1.6;
+  }
+
+  .food-bar .food-text strong {
+    font-weight: 600;
+  }
+
+  /* TRANSPORT */
+  .transport-card {
+    margin: 2rem 0;
+    padding: 1.25rem 1.5rem;
+    border: 1px dashed rgba(26,20,16,0.2);
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .transport-card .icon { font-size: 1.5rem; }
+
+  .transport-card .t-info {}
+
+  .transport-card .t-route {
+    font-family: 'Playfair Display', serif;
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 0.2rem;
+  }
+
+  .transport-card .t-note {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  /* INTERACTIVE DASHBOARD */
+  .interactive-panel {
+    margin-bottom: 5rem;
+    display: grid;
+    gap: 2rem;
+  }
+
+  .panel-intro {
+    display: grid;
+    grid-template-columns: 1.2fr 0.8fr;
+    gap: 1.5rem;
+    align-items: stretch;
+  }
+
+  .panel-card {
+    background: white;
+    border: 1px solid rgba(26,20,16,0.08);
+    border-radius: 3px;
+    padding: 1.5rem;
+    box-shadow: 0 12px 40px rgba(26,20,16,0.04);
+  }
+
+  .panel-card.dark {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .panel-eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 0.75rem;
+  }
+
+  .panel-card h2,
+  .panel-card h3 {
+    font-family: 'Playfair Display', serif;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  .panel-card h2 { font-size: clamp(2rem, 5vw, 3.2rem); }
+  .panel-card h3 { font-size: 1.35rem; margin-bottom: 1rem; }
+
+  .panel-card p {
+    font-size: 0.88rem;
+    line-height: 1.7;
+    color: var(--muted);
+  }
+
+  .panel-card.dark p { color: rgba(245,240,232,0.68); }
+
+  .city-map {
+    margin-top: 1.5rem;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.5rem;
+    position: relative;
+  }
+
+  .city-map::before {
+    content: '';
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    top: 23px;
+    height: 2px;
+    background: linear-gradient(90deg, var(--dc), var(--philly), var(--nyc), var(--boston));
+    opacity: 0.35;
+  }
+
+  .map-node {
+    position: relative;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding-top: 3.1rem;
+  }
+
+  .map-node::before {
+    content: attr(data-num);
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 46px;
+    height: 46px;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    color: white;
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+
+  .map-node[data-city="dc"]::before { background: var(--dc); }
+  .map-node[data-city="philly"]::before { background: var(--philly); }
+  .map-node[data-city="nyc"]::before { background: var(--nyc); }
+  .map-node[data-city="boston"]::before { background: var(--boston); }
+
+  .map-node.active::before,
+  .map-node:hover::before {
+    transform: translateX(-50%) scale(1.08);
+    box-shadow: 0 12px 24px rgba(26,20,16,0.18);
+  }
+
+  .city-detail {
+    margin-top: 1.25rem;
+    padding: 1rem;
+    background: var(--cream);
+    border-left: 3px solid var(--navy);
+  }
+
+  .city-detail strong {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .weather-grid,
+  .transport-grid,
+  .attraction-grid,
+  .notice-grid {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .weather-grid { grid-template-columns: repeat(4, 1fr); }
+  .transport-grid { grid-template-columns: repeat(3, 1fr); }
+  .attraction-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .notice-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+
+  .weather-card,
+  .transport-option,
+  .attraction-card,
+  .notice-card {
+    background: white;
+    border: 1px solid rgba(26,20,16,0.08);
+    border-radius: 3px;
+    padding: 1rem;
+  }
+
+  .weather-card {
+    cursor: pointer;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+
+  .weather-card:hover,
+  .weather-card.active {
+    transform: translateY(-3px);
+    border-color: var(--gold);
+  }
+
+  .weather-city,
+  .transport-label,
+  .notice-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .weather-temp {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    font-weight: 700;
+    margin: 0.35rem 0;
+  }
+
+  .weather-note,
+  .transport-option p,
+  .notice-card p {
+    font-size: 0.78rem;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+
+  .transport-option strong {
+    display: block;
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    margin: 0.35rem 0;
+  }
+
+  .filter-row {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+  }
+
+  .filter-btn,
+  .detail-toggle {
+    border: 1px solid rgba(26,20,16,0.16);
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 0.45rem 0.8rem;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .filter-btn.active,
+  .filter-btn:hover,
+  .detail-toggle:hover {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .attraction-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+
+  .attraction-city {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+
+  .attraction-card h4 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.15rem;
+    line-height: 1.2;
+  }
+
+  .attraction-card p,
+  .attraction-detail {
+    font-size: 0.8rem;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+
+  .attraction-detail {
+    display: none;
+    padding-top: 0.7rem;
+    border-top: 1px solid rgba(26,20,16,0.1);
+  }
+
+  .attraction-card.open .attraction-detail { display: block; }
+
+  .notice-card {
+    border-top: 2px solid var(--rust);
+  }
+
+  .notice-card.safe { border-color: var(--sage); }
+  .notice-card.transport { border-color: var(--navy); }
+
+  .packing-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+
+  .packing-list span {
+    padding: 0.35rem 0.65rem;
+    background: rgba(200,149,42,0.12);
+    border-radius: 999px;
+    font-size: 0.75rem;
+    color: var(--ink);
+  }
+
+  /* NAV BUTTON */
+  .map-nav-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: 0.5rem;
+    padding: 0.15rem 0.5rem;
+    background: rgba(30,58,95,0.08);
+    color: var(--navy);
+    border-radius: 999px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.05em;
+    text-decoration: none;
+    vertical-align: middle;
+    transition: background 0.2s, color 0.2s;
+    white-space: nowrap;
+  }
+  .map-nav-btn:hover {
+    background: var(--navy);
+    color: white;
+  }
+  .food-nav-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    margin-left: 0.4rem;
+    padding: 0.12rem 0.45rem;
+    background: rgba(200,149,42,0.12);
+    color: var(--gold);
+    border-radius: 999px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.58rem;
+    text-decoration: none;
+    vertical-align: middle;
+    transition: background 0.2s, color 0.2s;
+    white-space: nowrap;
+  }
+  .food-nav-btn:hover {
+    background: var(--gold);
+    color: white;
+  }
+
+  /* ROUTE MAP */
+  .route-map-section {
+    margin-bottom: 3rem;
+  }
+  .route-map-section h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.35rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+  }
+  #trip-map {
+    width: 100%;
+    height: 480px;
+    border-radius: 3px;
+    border: 1px solid rgba(26,20,16,0.1);
+    z-index: 0;
+  }
+  .leaflet-popup-content-wrapper {
+    border-radius: 3px;
+    font-family: 'Noto Serif SC', serif;
+    font-size: 0.82rem;
+  }
+  .leaflet-popup-content strong {
+    font-size: 0.9rem;
+    display: block;
+    margin-bottom: 0.3rem;
+  }
+  .popup-nav {
+    display: inline-block;
+    margin-top: 0.5rem;
+    padding: 0.25rem 0.65rem;
+    background: var(--navy);
+    color: white;
+    border-radius: 999px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem;
+    text-decoration: none;
+  }
+  .popup-nav:hover { background: var(--rust); }
+
+  /* BUDGET */
+  .budget-section {
+    margin: 5rem 0;
+    padding: 3rem;
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .budget-section h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    font-weight: 700;
+    margin-bottom: 2rem;
+    color: var(--paper);
+  }
+
+  .budget-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 2rem;
+  }
+
+  .budget-item {}
+
+  .budget-item .b-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+
+  .budget-item .b-amount {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--gold);
+  }
+
+  .budget-item .b-note {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-top: 0.25rem;
+  }
+
+  /* TIPS */
+  .tips-section {
+    margin: 4rem 0;
+  }
+
+  .tips-section h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    font-weight: 700;
+    margin-bottom: 2rem;
+  }
+
+  .tips-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1.5rem;
+  }
+
+  .tip-card {
+    padding: 1.5rem;
+    background: white;
+    border-top: 2px solid var(--gold);
+  }
+
+  .tip-card .tip-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 0.75rem;
+  }
+
+  .tip-card p {
+    font-size: 0.875rem;
+    line-height: 1.7;
+    color: var(--muted);
+  }
+
+  .tip-card p strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  /* FOOTER */
+  footer {
+    background: var(--cream);
+    padding: 3rem 2rem;
+    text-align: center;
+    border-top: 1px solid rgba(26,20,16,0.1);
+  }
+
+  footer p {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  /* ANIMATIONS */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes scrollPulse {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 1; }
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 600px) {
+    .header-meta { gap: 1.5rem; }
+    .city-header { flex-direction: column; gap: 1rem; }
+    .city-number { font-size: 3rem; min-width: auto; }
+    .day-card { grid-template-columns: 50px 1fr; gap: 1rem; }
+    .budget-section { padding: 2rem 1.5rem; }
+    .route-bar { gap: 0; }
+    .route-city { padding: 0.4rem 0.6rem; font-size: 0.65rem; }
+    main { padding: 3rem 1rem; }
+    .panel-intro,
+    .weather-grid,
+    .transport-grid { grid-template-columns: 1fr; }
+    .city-map { gap: 0; }
+    .map-node { font-size: 0.55rem; }
+    .map-node::before { width: 38px; height: 38px; }
+    .city-map::before { top: 19px; }
+  }
+</style>
 </head>
 <body>
-<p><a href="./eastcoast-trip.html">打开美东10日 · 三兄弟之旅</a></p>
+
+<header>
+  <p class="header-stamp">August 9 – 19, 2025 &nbsp;·&nbsp; Three Brothers &nbsp;·&nbsp; East Coast USA</p>
+  <h1>美东<span>十日</span></h1>
+  <p class="header-sub">华盛顿 DC · 费城 · 纽约 · 波士顿</p>
+  <div class="header-meta">
+    <div class="header-meta-item">
+      <span class="num">10</span>
+      <span class="label">天</span>
+    </div>
+    <div class="header-meta-item">
+      <span class="num">4</span>
+      <span class="label">城市</span>
+    </div>
+    <div class="header-meta-item">
+      <span class="num">3</span>
+      <span class="label">兄弟</span>
+    </div>
+    <div class="header-meta-item">
+      <span class="num">∞</span>
+      <span class="label">回忆</span>
+    </div>
+  </div>
+  <div class="scroll-hint">
+    <span>向下滚动</span>
+    <div class="scroll-line"></div>
+  </div>
+</header>
+
+<nav class="route-bar">
+  <a class="route-city dc" href="#dc">华盛顿 DC</a>
+  <span class="route-arrow">→</span>
+  <a class="route-city philly" href="#philly">费城</a>
+  <span class="route-arrow">→</span>
+  <a class="route-city nyc" href="#nyc">纽约</a>
+  <span class="route-arrow">→</span>
+  <a class="route-city boston" href="#boston">波士顿</a>
+  <span class="route-arrow">→</span>
+  <a class="route-city" href="#tips" style="color:var(--muted)">旧金山 ✈</a>
+</nav>
+
+<main>
+
+  <!-- INTERACTIVE DASHBOARD -->
+  <section class="interactive-panel" id="dashboard">
+    <div class="panel-intro">
+      <div class="panel-card dark">
+        <p class="panel-eyebrow">Interactive Trip Console</p>
+        <h2>点城市，看节奏。点景点，看玩法。</h2>
+        <p>这版把 10 天路线做成可点击控制台：路线、天气、交通、景点互动、安全和礼仪都放在出发前最容易查的位置。</p>
+        <div class="packing-list">
+          <span>轻便雨衣</span>
+          <span>舒服步行鞋</span>
+          <span>防晒</span>
+          <span>地铁卡/手机钱包</span>
+          <span>预约截图</span>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <p class="panel-eyebrow">Route Map</p>
+        <h3>城市路线图</h3>
+        <div class="city-map" aria-label="互动城市路线图">
+          <button class="map-node active" type="button" data-city="dc" data-num="01">DC</button>
+          <button class="map-node" type="button" data-city="philly" data-num="02">Philly</button>
+          <button class="map-node" type="button" data-city="nyc" data-num="03">NYC</button>
+          <button class="map-node" type="button" data-city="boston" data-num="04">Boston</button>
+        </div>
+        <div class="city-detail" id="city-detail">
+          <p><strong>华盛顿 DC：</strong>博物馆和纪念碑集中，适合步行+地铁。晚上国家广场漂亮，但别往空旷偏僻街区走。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <p class="panel-eyebrow">August Weather</p>
+      <h3>8月天气预报参考</h3>
+      <div class="weather-grid" id="weather-grid">
+        <button class="weather-card active" type="button" data-weather="DC：8月通常炎热潮湿，下午雷阵雨常见。国家广场遮阴少，建议上午博物馆、傍晚纪念碑。">
+          <span class="weather-city">Washington DC</span>
+          <div class="weather-temp">25–32°C</div>
+          <p class="weather-note">湿热，雷阵雨概率高</p>
+        </button>
+        <button class="weather-card" type="button" data-weather="费城：体感和 DC 接近，独立厅周边石板路多，暴晒时需要补水。午后适合室内或咖啡休息。">
+          <span class="weather-city">Philadelphia</span>
+          <div class="weather-temp">23–31°C</div>
+          <p class="weather-note">闷热，午后注意避暑</p>
+        </button>
+        <button class="weather-card" type="button" data-weather="纽约：楼宇峡谷会闷，地铁站更热。布鲁克林大桥和自由女神渡轮建议早出发，带水和防晒。">
+          <span class="weather-city">New York</span>
+          <div class="weather-temp">24–30°C</div>
+          <p class="weather-note">热，地铁站体感更高</p>
+        </button>
+        <button class="weather-card" type="button" data-weather="波士顿：比纽约略凉，海风明显。晚上和清晨可能需要薄外套，自由之路仍然需要防晒。">
+          <span class="weather-city">Boston</span>
+          <div class="weather-temp">20–28°C</div>
+          <p class="weather-note">较舒适，早晚微凉</p>
+        </button>
+      </div>
+      <p class="city-detail" id="weather-detail"><strong>DC：</strong>8月通常炎热潮湿，下午雷阵雨常见。国家广场遮阴少，建议上午博物馆、傍晚纪念碑。</p>
+    </div>
+
+    <div class="panel-card">
+      <p class="panel-eyebrow">Transport Details</p>
+      <h3>城市间交通细节</h3>
+      <div class="transport-grid">
+        <div class="transport-option">
+          <span class="transport-label">D3 · DC → Philly</span>
+          <strong>Amtrak 最稳</strong>
+          <p>Union Station 到 30th Street Station，约 90 分钟。提前买 Northeast Regional，留 30 分钟进站找站台。</p>
+        </div>
+        <div class="transport-option">
+          <span class="transport-label">D4 · Philly → NYC</span>
+          <strong>火车省心，巴士省钱</strong>
+          <p>Amtrak 到 Penn Station 最方便；Megabus/Greyhound 便宜但易堵车。进纽约后优先地铁，不建议开车。</p>
+        </div>
+        <div class="transport-option">
+          <span class="transport-label">D8 · NYC → Boston</span>
+          <strong>Acela 快，FlixBus 便宜</strong>
+          <p>Amtrak 约 3.5–4 小时，巴士约 4.5–5 小时。周六傍晚出城可能堵，尽量选下午较早班次。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <p class="panel-eyebrow">Tap Attractions</p>
+      <h3>主要景点互动卡</h3>
+      <div class="filter-row" aria-label="景点城市筛选">
+        <button class="filter-btn active" type="button" data-filter="all">全部</button>
+        <button class="filter-btn" type="button" data-filter="dc">DC</button>
+        <button class="filter-btn" type="button" data-filter="philly">费城</button>
+        <button class="filter-btn" type="button" data-filter="nyc">纽约</button>
+        <button class="filter-btn" type="button" data-filter="boston">波士顿</button>
+      </div>
+      <div class="attraction-grid" id="attraction-grid">
+        <article class="attraction-card" data-city="dc">
+          <span class="attraction-city">DC · 免费</span>
+          <h4>国家广场夜游</h4>
+          <p>最适合第一晚建立旅行情绪。</p>
+          <button class="detail-toggle" type="button">展开玩法</button>
+          <div class="attraction-detail">推荐路线：林肯纪念堂 → 倒影池 → 华盛顿纪念碑。夜间拍照别把包放地上，三人保持同行。</div>
+        </article>
+        <article class="attraction-card" data-city="dc">
+          <span class="attraction-city">DC · 需预约</span>
+          <h4>国家航空航天博物馆</h4>
+          <p>航天迷必去，免费但需要 timed-entry。</p>
+          <button class="detail-toggle" type="button">展开玩法</button>
+          <div class="attraction-detail">先看莱特兄弟飞机、阿波罗 11 号指挥舱。预约截图离线保存，安检尽量少带包。</div>
+        </article>
+        <article class="attraction-card" data-city="philly">
+          <span class="attraction-city">Philly · 历史</span>
+          <h4>独立厅 + 自由钟</h4>
+          <p>美国建国叙事核心区，适合半天串联。</p>
+          <button class="detail-toggle" type="button">展开玩法</button>
+          <div class="attraction-detail">早上先去独立厅，之后步行到自由钟。周边游客多，看好手机，避开过度热情的搭讪兜售。</div>
+        </article>
+        <article class="attraction-card" data-city="nyc">
+          <span class="attraction-city">NYC · 必订票</span>
+          <h4>自由女神像</h4>
+          <p>上午去体验最好，渡轮排队会消耗体力。</p>
+          <button class="detail-toggle" type="button">展开玩法</button>
+          <div class="attraction-detail">只在 Statue City Cruises 官方渠道买票。Battery Park 周围会有人推销“假官方票”，不要买。</div>
+        </article>
+        <article class="attraction-card" data-city="nyc">
+          <span class="attraction-city">NYC · 免费</span>
+          <h4>布鲁克林大桥</h4>
+          <p>早晨逆光少、人少，最适合拍三兄弟合照。</p>
+          <button class="detail-toggle" type="button">展开玩法</button>
+          <div class="attraction-detail">从 Brooklyn 侧往 Manhattan 走，结束后去 DUMBO。不要站在自行车道拍照，会被本地人提醒。</div>
+        </article>
+        <article class="attraction-card" data-city="boston">
+          <span class="attraction-city">Boston · 步行</span>
+          <h4>自由之路</h4>
+          <p>2.4 英里串联 16 个历史点。</p>
+          <button class="detail-toggle" type="button">展开玩法</button>
+          <div class="attraction-detail">从 Boston Common 开始，穿舒服鞋。夏天暴晒时分段走，中途在 Quincy Market 补水吃饭。</div>
+        </article>
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <p class="panel-eyebrow">Etiquette & Safety</p>
+      <h3>当地习俗、安全与避坑</h3>
+      <div class="notice-grid">
+        <div class="notice-card">
+          <p class="notice-title">礼貌习俗</p>
+          <p>排队非常重要，不插队、不大声外放视频。餐厅小费通常 18–22%，酒吧点酒也要给小费。拍陌生人、街头艺人和孩子前先问。</p>
+        </div>
+        <div class="notice-card">
+          <p class="notice-title">避免冒犯</p>
+          <p>博物馆、纪念馆内保持低声，9/11 纪念馆不要摆夸张姿势自拍。校园参观别进入教学楼/宿舍私人区域。</p>
+        </div>
+        <div class="notice-card safe">
+          <p class="notice-title">安全原则</p>
+          <p>夜间不要走空旷街区，三人不要分散。手机别贴近地铁门使用，背包拉链朝内。遇到争吵、醉酒或精神异常者，绕开不围观。</p>
+        </div>
+        <div class="notice-card safe">
+          <p class="notice-title">相对谨慎区域</p>
+          <p>DC 深夜避开 Union Station 周边冷清街段；费城 Kensington 不去；纽约 Times Square 晚上防诈骗合影；波士顿 Mass Ave/Melnea Cass 一带夜间避开。</p>
+        </div>
+        <div class="notice-card transport">
+          <p class="notice-title">交通避坑</p>
+          <p>纽约地铁深夜尽量坐有人车厢；不要接受黑车拉客。Amtrak 上车前看清车次和目的地，站台常临近发车才公布。</p>
+        </div>
+        <div class="notice-card transport">
+          <p class="notice-title">天气应急</p>
+          <p>8月雷阵雨来得快。打雷时不要站在开阔纪念碑草坪或桥上；随身带轻便雨衣，鞋子优先防滑舒适。</p>
+        </div>
+      </div>
+    </div>
+    <!-- ROUTE MAP -->
+    <div class="panel-card route-map-section">
+      <p class="panel-eyebrow">Interactive Route Map</p>
+      <h3>全程路线可视化地图</h3>
+      <div id="trip-map"></div>
+    </div>
+
+  </section>
+
+  <!-- WASHINGTON DC -->
+  <section class="city-section" id="dc">
+    <div class="city-header">
+      <div class="city-number" style="color:var(--dc)">01</div>
+      <div class="city-info">
+        <span class="city-tag dc">Day 1 – 3</span>
+        <h2 class="city-name">华盛顿<br>DC</h2>
+        <p class="city-dates">8月9日（周六）→ 8月11日（周一）· 3天</p>
+      </div>
+    </div>
+
+    <div class="days-grid">
+      <div class="day-card dc">
+        <div class="day-num">
+          <span class="d">Day</span>
+          <span class="n">1</span>
+          <span class="date">8/9 周六</span>
+        </div>
+        <div class="day-content">
+          <h3>落地 · 国家广场夜游</h3>
+          <div class="spots">
+            <div class="spot">
+              <span class="spot-time">傍晚</span>
+              <div class="spot-info">
+                <p class="spot-name">国家广场 National Mall</p>
+                <p class="spot-note"><span class="tag free">免费</span>安顿后傍晚漫步，感受美国心脏地带的宏大气势</p>
+              </div>
+            </div>
+            <div class="spot">
+              <span class="spot-time">晚上</span>
+              <div class="spot-info">
+                <p class="spot-name">林肯纪念堂夜景</p>
+                <p class="spot-note"><span class="tag free">24H开放</span>灯光下的倒影池+华盛顿纪念碑，绝对值得专程夜游</p>
+              </div>
+            </div>
+          </div>
+          <div class="food-bar">
+            <span class="icon">🌭</span>
+            <div class="food-text"><strong>晚餐：Ben's Chili Bowl</strong> — DC 标志性辣狗，1958年开业老店，奥巴马也是常客</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="day-card dc">
+        <div class="day-num">
+          <span class="d">Day</span>
+          <span class="n">2</span>
+          <span class="date">8/10 周日</span>
+        </div>
+        <div class="day-content">
+          <h3>博物馆马拉松日</h3>
+          <div class="spots">
+            <div class="spot">
+              <span class="spot-time">10:00</span>
+              <div class="spot-info">
+                <p class="spot-name">国家自然历史博物馆</p>
+                <p class="spot-note"><span class="tag free">免费</span>希望钻石、恐龙化石，建议3小时</p>
+              </div>
+            </div>
+            <div class="spot">
+              <span class="spot-time">13:30</span>
+              <div class="spot-info">
+                <p class="spot-name">国家航空航天博物馆</p>
+                <p class="spot-note"><span class="tag book">需预约</span><span class="tag free">免费</span>莱特兄弟飞机、阿波罗11号指挥舱，必看！</p>
+              </div>
+            </div>
+          </div>
+          <div class="food-bar">
+            <span class="icon">🥩</span>
+            <div class="food-text"><strong>晚餐：Old Ebbitt Grill</strong> — 1856年老店，华盛顿最有历史感的餐厅之一，烤肉和生蚝都好</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="day-card dc">
+        <div class="day-num">
+          <span class="d">Day</span>
+          <span class="n">3</span>
+          <span class="date">8/11 周一</span>
+        </div>
+        <div class="day-content">
+          <h3>国会山 · 下午出发费城</h3>
+          <div class="spots">
+            <div class="spot">
+              <span class="spot-time">09:00</span>
+              <div class="spot-info">
+                <p class="spot-name">国会山 + 国会图书馆</p>
+                <p class="spot-note"><span class="tag book">建议预约</span>美国权力中枢，气势恢宏，图书馆内部装饰极美</p>
+              </div>
+            </div>
+            <div class="spot">
+              <span class="spot-time">15:00</span>
+              <div class="spot-info">
+                <p class="spot-name">乘 Amtrak 前往费城</p>
+                <p class="spot-note">约90分钟车程，提前网购约 $30–50/人</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TRANSPORT DC → PHILLY -->
+  <div class="transport-card">
+    <span class="icon">🚆</span>
+    <div class="t-info">
+      <p class="t-route">华盛顿 DC → 费城</p>
+      <p class="t-note">Amtrak Northeast Regional · 约90分钟 · 提前购票约 $30–55/人</p>
+    </div>
+  </div>
+
+  <!-- PHILADELPHIA -->
+  <section class="city-section" id="philly">
+    <div class="city-header">
+      <div class="city-number" style="color:var(--philly)">02</div>
+      <div class="city-info">
+        <span class="city-tag philly">Day 3–4</span>
+        <h2 class="city-name">费城<br>Philadelphia</h2>
+        <p class="city-dates">8月11日晚 → 8月12日（周二）· 1.5天</p>
+      </div>
+    </div>
+
+    <div class="days-grid">
+      <div class="day-card philly">
+        <div class="day-num">
+          <span class="d">Day</span>
+          <span class="n">3</span>
+          <span class="date">8/11 晚</span>
+        </div>
+        <div class="day-content">
+          <h3>抵达费城 · 夜游南街</h3>
+          <div class="spots">
+            <div class="spot">
+              <span class="spot-time">傍晚</span>
+              <div class="spot-info">
+                <p class="spot-name">自由钟 Liberty Bell Center</p>
+                <p class="spot-note"><span class="tag free">免费</span>安检进入，当天若还开放可以顺路看看</p>
+              </div>
+            </div>
+            <div class="spot">
+              <span class="spot-time">晚上</span>
+              <div class="spot-info">
+                <p class="spot-name">南街 South Street 夜生活</p>
+                <p class="spot-note">费城最有活力的街区，酒吧、餐厅、涂鸦遍布</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="day-card philly">
+        <div class="day-num">
+          <span class="d">Day</span>
+          <span class="n">4</span>
+          <span class="date">8/12 周二</span>
+        </div>
+        <div class="day-content">
+          <h3>独立厅 · 洛基台阶 · 奔赴纽约</h3>
+          <div class="spots">
+            <div class="spot">
+              <span class="spot-time">09:00</span>
+              <div class="spot-info">
+                <p class="spot-name">独立厅 Independence Hall</p>
+                <p class="spot-note"><span class="tag free">免费</span>美国宪法和独立宣言的诞生地，导游讲解精彩</p>
+              </div>
+            </div>
+            <div class="spot">
+              <span class="spot-time">11:00</span>
+              <div class="spot-info">
+                <p class="spot-name">费城艺术博物馆（洛基台阶）</p>
+                <p class="spot-note">⚠️ 周二闭馆，可在外部跑台阶拍照打卡，免费！</p>
+              </div>
+            </div>
+            <div class="spot">
+              <span class="spot-time">14:00</span>
+              <div class="spot-info">
+                <p class="spot-name">乘车前往纽约</p>
+                <p class="spot-note">Amtrak 约1.5小时，Greyhound 约2小时更便宜</p>
+              </div>
+            </div>
+          </div>
+          <div class="food-bar">
+            <span class="icon">🥩</span>
+            <div class="food-text"><strong>午餐必吃：Pat's King of Steaks vs Geno's Steaks</strong> — 两家对门，各买一个芝士牛肉堡比较，这是费城朝圣！</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TRANSPORT PHILLY → NYC -->
+  <div class="transport-card">
+    <span class="icon">🚆</span>
+    <div class="t-info">
+      <p class="t-route">费城 → 纽约</p>
+      <p class="t-note">Amtrak Northeast Regional · 约1.5小时 · 约 $25–45/人 · 到Penn Station</p>
+    </div>
+  </div>
+
+  <!-- NEW YORK -->
+  <section class="city-section" id="nyc">
+    <div class="city-header">
+      <div class="city-number" style="color:var(--nyc)">03</div>
+      <div class="city-info">
+        <span class="city-tag nyc">Day 4–8</span>
+        <h2 class="city-name">纽约<br>New York</h2>
+        <p class="city-dates">8月12日晚 → 8月16日（周六）· 4天</p>
+      </div>
+    </div>
+
+    <div class="days-grid">
+      <div class="day-card nyc">
+        <div class="day-num">
+          <span class="d">Day</span>
+          <span class="n">4</span>
+          <span class="date">8/12 晚</span>
+        </div>
+        <div class="day-content">
+          <h3>抵达纽约 · 时代广场夜游</h3>
+          <div class="spots">
+            <div class="spot">
+              <span class="spot-time">晚上</span>
+              <div class="spot-info">
+                <p class="spot-name">时代广场 Times Square</p>
+                <p class="spot-note">落地后安顿，傍晚出来感受纽约不夜城的震撼灯光</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="day-card nyc">
+        <div class="day-num">
+          <span class="d">Day</span>
+          <span class="n">5</span>
+          <span class="date">8/13 周三</span>
+        </div>
+        <div class="day-content">
+          <h3>⚠️ 大都会博物馆周三闭馆 → 改为中央公园日</h3>
+          <div class="spots">
+            <div class="spot">
+              <span class="spot-time">上午</span>
+              <div class="spot-info">
+                <p class="spot-name">中央公园 Central Park</p>
+                <p class="spot-note"><span class="tag free">免费</span>划船、草坪野餐、贝塞斯达喷泉，放松的一天</p>
+              </div>
+            </div>
+            <div class="spot">
+              <span class="spot-time">下午</span>
+              <div class="spot-info">
+                <p class="spot-name">第五大道 + 洛克菲勒中心</p>
+                <p class="spot-note">逛街购物或俯瞰城市，Top of the Rock 视野很好</p>
+              </div>
+            </div>
+          </div>
+          <div class="food-bar">
+            <span class="icon">🍕</span>
+            <div class="food-text"><strong>午餐：Joe's Pizza</strong> — 纽约最经典折叠披萨，$3一片，排队值得</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="day-card nyc">
+        <div class="day-num">
+          <span class="d">Day</span>
+          <span class="n">6</span>
+          <span class="date">8/14 周四</span>
+        </div>
+        <div class="day-content">
+          <h3>大都会博物馆 · 自由女神岛</h3>
+          <div class="spots">
+            <div class="spot">
+              <span class="spot-time">10:00</span>
+              <div class="spot-info">
+                <p class="spot-name">大都会博物馆 The Met</p>
+                <p class="spot-note"><span class="tag book">建议预约</span>世界顶级博物馆，埃及神庙必看，建议3-4小时</p>
+              </div>
+            </div>
+          </div>
+          <div class="food-bar">
+            <span class="icon">🥪</span>
+            <div class="food-text"><strong>晚餐：Katz's Deli</strong> — 《当哈利遇到莎莉》同款餐厅，超厚熏牛肉三明治</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="day-card nyc">
+        <div class="day-num">
+          <span class="d">Day</span>
+          <span class="n">6</span>
+          <span class="date">8/14 备注</span>
+        </div>
+        <div class="day-content">
+          <h3>⚠️ 9/11纪念馆周二闭馆</h3>
+          <div class="spots">
+            <div class="spot">
+              <span class="spot-time">注意</span>
+              <div class="spot-info">
+                <p class="spot-name">9/11 纪念馆 & 博物馆</p>
+                <p class="spot-note">周二闭馆。建议安排在 8月14日（周四）或15日（周五）下午参观，留2小时，情绪上有震撼</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="day-card nyc">
+        <div class="day-num">
+          <span class="d">Day</span>
+          <span class="n">7</span>
+          <span class="date">8/15 周五</span>
+        </div>
+        <div class="day-content">
+          <h3>自由女神 · 布鲁克林</h3>
+          <div class="spots">
+            <div class="spot">
+              <span class="spot-time">09:00</span>
+              <div class="spot-info">
+                <p class="spot-name">自由女神像</p>
+                <p class="spot-note"><span class="tag book">必须提前购票！</span>渡轮+Ellis Island套票，上午早去人少</p>
+              </div>
+            </div>
+            <div class="spot">
+              <span class="spot-time">14:00</span>
+              <div class="spot-info">
+                <p class="spot-name">9/11 纪念馆（若未去）</p>
+                <p class="spot-note">周五开放至7PM，下午参观氛围好</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="day-card nyc">
+        <div class="day-num">
+          <span class="d">Day</span>
+          <span class="n">8</span>
+          <span class="date">8/16 周六</span>
+        </div>
+        <div class="day-content">
+          <h3>布鲁克林大桥 · 高线公园 · 出发波士顿</h3>
+          <div class="spots">
+            <div class="spot">
+              <span class="spot-time">08:00</span>
+              <div class="spot-info">
+                <p class="spot-name">布鲁克林大桥步行</p>
+                <p class="spot-note"><span class="tag free">免费</span>早上人少，步行约30分钟，DUMBO 街区拍桥洞照片</p>
+              </div>
+            </div>
+            <div class="spot">
+              <span class="spot-time">11:00</span>
+              <div class="spot-info">
+                <p class="spot-name">高线公园 The High Line</p>
+                <p class="spot-note"><span class="tag free">免费</span>废旧铁路改造的空中花园，切尔西市场就在旁边</p>
+              </div>
+            </div>
+            <div class="spot">
+              <span class="spot-time">傍晚</span>
+              <div class="spot-info">
+                <p class="spot-name">乘车前往波士顿</p>
+                <p class="spot-note">Amtrak 约4小时，FlixBus/Greyhound 约4.5小时更便宜</p>
+              </div>
+            </div>
+          </div>
+          <div class="food-bar">
+            <span class="icon">🍜</span>
+            <div class="food-text"><strong>美食彩蛋：</strong>纽约唐人街（Canal St附近）海鲜宵夜超高性价比，三兄弟喝啤酒吃龙虾绝配</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TRANSPORT NYC → BOSTON -->
+  <div class="transport-card">
+    <span class="icon">🚌</span>
+    <div class="t-info">
+      <p class="t-route">纽约 → 波士顿</p>
+      <p class="t-note">Amtrak Acela · 约3.5小时 · $50–100/人 · 或 FlixBus 约$20更省钱</p>
+    </div>
+  </div>
+
+  <!-- BOSTON -->
+  <section class="city-section" id="boston">
+    <div class="city-header">
+      <div class="city-number" style="color:var(--boston)">04</div>
+      <div class="city-info">
+        <span class="city-tag boston">Day 8–10</span>
+        <h2 class="city-name">波士顿<br>Boston</h2>
+        <p class="city-dates">8月16日晚 → 8月18日（周日）· 2.5天 · 19日飞旧金山</p>
+      </div>
+    </div>
+
+    <div class="days-grid">
+      <div class="day-card boston">
+        <div class="day-num">
+          <span class="d">Day</span>
+          <span class="n">8</span>
+          <span class="date">8/16 晚</span>
+        </div>
+        <div class="day-content">
+          <h3>抵达波士顿 · 初探自由之路</h3>
+          <div class="spots">
+            <div class="spot">
+              <span class="spot-time">傍晚</span>
+              <div class="spot-info">
+                <p class="spot-name">自由之路起点 Freedom Trail</p>
+                <p class="spot-note"><span class="tag free">免费</span>抵达后可先走一段，感受波士顿的历史氛围</p>
+              </div>
+            </div>
+          </div>
+          <div class="food-bar">
+            <span class="icon">🦞</span>
+            <div class="food-text"><strong>欢迎晚餐：Legal Sea Foods</strong> — 波士顿龙虾必打卡，新英格兰蛤蜊浓汤装面包碗里端上来</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="day-card boston">
+        <div class="day-num">
+          <span class="d">Day</span>
+          <span class="n">9</span>
+          <span class="date">8/17 周日</span>
+        </div>
+        <div class="day-content">
+          <h3>自由之路全程 · 哈佛MIT</h3>
+          <div class="spots">
+            <div class="spot">
+              <span class="spot-time">09:00</span>
+              <div class="spot-info">
+                <p class="spot-name">自由之路 Freedom Trail</p>
+                <p class="spot-note"><span class="tag free">免费</span>2.4英里步道串联16个历史景点，全程约3小时，边走边听讲解</p>
+              </div>
+            </div>
+            <div class="spot">
+              <span class="spot-time">14:00</span>
+              <div class="spot-info">
+                <p class="spot-name">哈佛大学 + MIT 校园</p>
+                <p class="spot-note">坐地铁Red Line至Harvard站，与哈佛铜像合影，顺路逛MIT</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="day-card boston">
+        <div class="day-num">
+          <span class="d">Day</span>
+          <span class="n">10</span>
+          <span class="date">8/18 周一</span>
+        </div>
+        <div class="day-content">
+          <h3>波士顿 MFA · 最后晚餐</h3>
+          <div class="spots">
+            <div class="spot">
+              <span class="spot-time">10:00</span>
+              <div class="spot-info">
+                <p class="spot-name">波士顿美术博物馆 MFA</p>
+                <p class="spot-note">周一开放，莫奈收藏全美最丰富之一，建议2-3小时</p>
+              </div>
+            </div>
+            <div class="spot">
+              <span class="spot-time">15:00</span>
+              <div class="spot-info">
+                <p class="spot-name">法纳尔厅 + 昆西市场</p>
+                <p class="spot-note">最后的购物和纪念品，美食市场选择很多</p>
+              </div>
+            </div>
+            <div class="spot">
+              <span class="spot-time">晚上</span>
+              <div class="spot-info">
+                <p class="spot-name">收拾行李，明日早飞旧金山 ✈</p>
+                <p class="spot-note">波士顿洛根机场 BOS → 旧金山 SFO，建议早班机</p>
+              </div>
+            </div>
+          </div>
+          <div class="food-bar">
+            <span class="icon">🥂</span>
+            <div class="food-text"><strong>告别晚宴：Union Oyster House</strong> — 美国最古老的餐厅（1826年），生蚝+龙虾，三兄弟最后一顿好好庆祝</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BUDGET -->
+  <div class="budget-section" id="budget">
+    <h2>💰 预算参考</h2>
+    <div class="budget-grid">
+      <div class="budget-item">
+        <p class="b-label">住宿（三人分摊）</p>
+        <p class="b-amount">$50–70</p>
+        <p class="b-note">每人每晚</p>
+      </div>
+      <div class="budget-item">
+        <p class="b-label">餐饮</p>
+        <p class="b-amount">$40–60</p>
+        <p class="b-note">每人每天</p>
+      </div>
+      <div class="budget-item">
+        <p class="b-label">交通+门票</p>
+        <p class="b-amount">$20–40</p>
+        <p class="b-note">每人每天</p>
+      </div>
+      <div class="budget-item">
+        <p class="b-label">城市间交通</p>
+        <p class="b-amount">$150–200</p>
+        <p class="b-note">全程/人（Amtrak）</p>
+      </div>
+      <div class="budget-item">
+        <p class="b-label">合计估算</p>
+        <p class="b-amount">$110–170</p>
+        <p class="b-note">每人每天，含住宿</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- TIPS -->
+  <section class="tips-section" id="tips">
+    <h2>🔑 实用贴士</h2>
+    <div class="tips-grid">
+      <div class="tip-card">
+        <p class="tip-title">提前预订</p>
+        <p><strong>8月是旺季</strong>，纽约和波士顿住宿现在就订。<strong>自由女神像渡轮票</strong>至少提前2-4周购买，现场几乎买不到。航空航天博物馆也需提前网上预约入场时间。</p>
+      </div>
+      <div class="tip-card">
+        <p class="tip-title">交通卡</p>
+        <p>纽约买 <strong>7-Day MetroCard（$34）</strong>三人各一张，地铁巴士随便坐。DC 用 <strong>SmarTrip卡</strong>。波士顿用 <strong>CharlieCard</strong>，都在机场/地铁站购买。</p>
+      </div>
+      <div class="tip-card">
+        <p class="tip-title">DC 免费资源</p>
+        <p>华盛顿DC <strong>几乎所有博物馆全部免费</strong>，包括自然历史、航空航天、国家画廊等，可以把预算省下来花在吃喝上，非常划算。</p>
+      </div>
+      <div class="tip-card">
+        <p class="tip-title">开放时间注意</p>
+        <p><strong>大都会博物馆周三闭馆</strong>（8/13），<strong>9/11纪念馆周二闭馆</strong>（8/13），<strong>费城艺术博物馆周二三闭馆</strong>（8/12）。行程已调整，请注意核对。</p>
+      </div>
+      <div class="tip-card">
+        <p class="tip-title">火车票</p>
+        <p>Amtrak 越早买越便宜，城市间段票提前1-2个月购买可省 30-50%。DC→费城→纽约→波士顿全段约 <strong>$150–200/人</strong>，是最舒适的出行方式。</p>
+      </div>
+      <div class="tip-card">
+        <p class="tip-title">纽约省钱</p>
+        <p>DC博物馆几乎免费，纽约门票贵但值得。<strong>布鲁克林大桥、高线公园、中央公园全免费</strong>。唐人街吃海鲜性价比极高，三兄弟喝啤酒吃龙虾绝配。</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p>美东三兄弟之旅 · 2025年8月 · 华盛顿DC · 费城 · 纽约 · 波士顿</p>
+  <p style="margin-top:0.5rem">生成于 Claude · 祝旅途愉快 🗽</p>
+</footer>
+
+<script>
+  /* ── 城市互动路线图 ── */
+  const cityDetails = {
+    dc: '<strong>华盛顿 DC：</strong>博物馆和纪念碑集中，适合步行+地铁。晚上国家广场漂亮，但别往空旷偏僻街区走。',
+    philly: '<strong>费城：</strong>独立历史区紧凑，半天效率很高。South Street 热闹但夜里注意饮酒人群和随身物品。',
+    nyc: '<strong>纽约：</strong>地铁最方便，热门景点要早出门。Times Square、Battery Park 防合影收费和非官方票贩。',
+    boston: '<strong>波士顿：</strong>城市步行友好，红线去哈佛/MIT 很顺。自由之路建议分段走，晚上避开冷清街区。'
+  };
+
+  document.querySelectorAll('.map-node').forEach((button) => {
+    button.addEventListener('click', () => {
+      document.querySelectorAll('.map-node').forEach((node) => node.classList.remove('active'));
+      button.classList.add('active');
+      document.getElementById('city-detail').innerHTML = `<p>${cityDetails[button.dataset.city]}</p>`;
+    });
+  });
+
+  /* ── 天气卡 ── */
+  document.querySelectorAll('.weather-card').forEach((card) => {
+    card.addEventListener('click', () => {
+      document.querySelectorAll('.weather-card').forEach((item) => item.classList.remove('active'));
+      card.classList.add('active');
+      document.getElementById('weather-detail').innerHTML = `<strong>天气提醒：</strong>${card.dataset.weather}`;
+    });
+  });
+
+  /* ── 景点筛选 ── */
+  document.querySelectorAll('.filter-btn').forEach((button) => {
+    button.addEventListener('click', () => {
+      const filter = button.dataset.filter;
+      document.querySelectorAll('.filter-btn').forEach((item) => item.classList.remove('active'));
+      button.classList.add('active');
+      document.querySelectorAll('.attraction-card').forEach((card) => {
+        card.hidden = filter !== 'all' && card.dataset.city !== filter;
+      });
+    });
+  });
+
+  /* ── 景点展开 ── */
+  document.querySelectorAll('.detail-toggle').forEach((button) => {
+    button.addEventListener('click', () => {
+      const card = button.closest('.attraction-card');
+      card.classList.toggle('open');
+      button.textContent = card.classList.contains('open') ? '收起玩法' : '展开玩法';
+    });
+  });
+
+  /* ── 导航按钮：所有景点 ── */
+  const cityCtx = {
+    dc:     'Washington DC',
+    philly: 'Philadelphia PA',
+    nyc:    'New York City',
+    boston: 'Boston MA'
+  };
+
+  // 从 .day-card 的 class 推断当前城市
+  function getCityForCard(el) {
+    const card = el.closest('.day-card');
+    if (!card) return '';
+    for (const c of ['dc','philly','nyc','boston']) {
+      if (card.classList.contains(c)) return cityCtx[c];
+    }
+    return '';
+  }
+
+  document.querySelectorAll('.spot-name').forEach((el) => {
+    const placeName = el.textContent.trim();
+    const city = getCityForCard(el);
+    const query = encodeURIComponent(placeName + (city ? ', ' + city : ''));
+    const a = document.createElement('a');
+    a.href = `https://maps.google.com/?q=${query}`;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.className = 'map-nav-btn';
+    a.textContent = '📍 导航';
+    el.appendChild(a);
+  });
+
+  /* ── 导航按钮：餐厅 ── */
+  document.querySelectorAll('.food-bar .food-text strong').forEach((el) => {
+    const raw = el.textContent.trim();
+    // 去掉"晚餐："等前缀，取餐厅名
+    const name = raw.replace(/^[^：:]+[：:]\s*/, '').split('—')[0].trim();
+    if (!name) return;
+    const city = getCityForCard(el);
+    const query = encodeURIComponent(name + (city ? ', ' + city : ''));
+    const a = document.createElement('a');
+    a.href = `https://maps.google.com/?q=${query}`;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.className = 'food-nav-btn';
+    a.textContent = '📍 导航';
+    el.after(a);
+  });
+
+  /* ── Leaflet 全程地图 ── */
+  const map = L.map('trip-map', { zoomControl: true }).setView([40.5, -75.5], 6);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    maxZoom: 18
+  }).addTo(map);
+
+  // 城市颜色
+  const colors = { dc: '#c4522a', philly: '#c8952a', nyc: '#1e3a5f', boston: '#5a7a5e' };
+
+  function cityIcon(color) {
+    return L.divIcon({
+      className: '',
+      html: `<div style="width:18px;height:18px;border-radius:50%;background:${color};border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.3)"></div>`,
+      iconSize: [18, 18],
+      iconAnchor: [9, 9]
+    });
+  }
+
+  function spotIcon(color) {
+    return L.divIcon({
+      className: '',
+      html: `<div style="width:10px;height:10px;border-radius:50%;background:${color};border:2px solid white;box-shadow:0 1px 4px rgba(0,0,0,0.25);opacity:0.85"></div>`,
+      iconSize: [10, 10],
+      iconAnchor: [5, 5]
+    });
+  }
+
+  function mapsUrl(name, lat, lng) {
+    return `https://maps.google.com/?q=${lat},${lng}`;
+  }
+
+  function popup(name, lat, lng) {
+    return `<strong>${name}</strong><br><a class="popup-nav" href="${mapsUrl(name,lat,lng)}" target="_blank" rel="noopener">📍 打开导航</a>`;
+  }
+
+  // 城市主节点
+  const cities = [
+    { name: '华盛顿 DC',   lat: 38.8951, lng: -77.0364, city: 'dc',     days: 'Day 1–3' },
+    { name: '费城',        lat: 39.9526, lng: -75.1652, city: 'philly', days: 'Day 3–4' },
+    { name: '纽约',        lat: 40.7128, lng: -74.0060, city: 'nyc',    days: 'Day 4–8' },
+    { name: '波士顿',      lat: 42.3601, lng: -71.0589, city: 'boston', days: 'Day 8–10'}
+  ];
+
+  cities.forEach(c => {
+    L.marker([c.lat, c.lng], { icon: cityIcon(colors[c.city]), zIndexOffset: 100 })
+      .addTo(map)
+      .bindPopup(`<strong>${c.name}</strong><br><span style="font-size:0.75rem;color:#8a7f72">${c.days}</span><br><a class="popup-nav" href="https://maps.google.com/?q=${c.lat},${c.lng}" target="_blank" rel="noopener">📍 打开导航</a>`);
+  });
+
+  // 路线连线
+  const routeLine = [
+    [38.8951, -77.0364],
+    [39.9526, -75.1652],
+    [40.7128, -74.0060],
+    [42.3601, -71.0589]
+  ];
+  L.polyline(routeLine, { color: '#c8952a', weight: 2.5, opacity: 0.6, dashArray: '6 4' }).addTo(map);
+
+  // 景点小点
+  const spots = [
+    // DC
+    { name: '国家广场',           lat: 38.8893, lng: -77.0367, city: 'dc' },
+    { name: '林肯纪念堂',         lat: 38.8893, lng: -77.0502, city: 'dc' },
+    { name: '国家自然历史博物馆',  lat: 38.8913, lng: -77.0261, city: 'dc' },
+    { name: '国家航空航天博物馆',  lat: 38.8882, lng: -77.0199, city: 'dc' },
+    { name: '国会山',             lat: 38.8899, lng: -77.0091, city: 'dc' },
+    { name: "Ben's Chili Bowl",  lat: 38.9177, lng: -77.0232, city: 'dc' },
+    { name: 'Old Ebbitt Grill',  lat: 38.8976, lng: -77.0365, city: 'dc' },
+    // Philly
+    { name: '自由钟',             lat: 39.9494, lng: -75.1503, city: 'philly' },
+    { name: '独立厅',             lat: 39.9489, lng: -75.1500, city: 'philly' },
+    { name: 'South Street',      lat: 39.9383, lng: -75.1487, city: 'philly' },
+    { name: '费城艺术博物馆',      lat: 39.9656, lng: -75.1810, city: 'philly' },
+    { name: "Pat's King of Steaks", lat: 39.9317, lng: -75.1591, city: 'philly' },
+    // NYC
+    { name: '时代广场',           lat: 40.7580, lng: -73.9855, city: 'nyc' },
+    { name: '中央公园',           lat: 40.7851, lng: -73.9683, city: 'nyc' },
+    { name: '洛克菲勒中心',        lat: 40.7587, lng: -73.9787, city: 'nyc' },
+    { name: '大都会博物馆',        lat: 40.7794, lng: -73.9632, city: 'nyc' },
+    { name: "Katz's Deli",       lat: 40.7223, lng: -73.9874, city: 'nyc' },
+    { name: '自由女神像',          lat: 40.6892, lng: -74.0445, city: 'nyc' },
+    { name: '9/11 纪念馆',        lat: 40.7115, lng: -74.0134, city: 'nyc' },
+    { name: '布鲁克林大桥',        lat: 40.7061, lng: -73.9969, city: 'nyc' },
+    { name: '高线公园',            lat: 40.7480, lng: -74.0048, city: 'nyc' },
+    { name: "Joe's Pizza",       lat: 40.7308, lng: -74.0020, city: 'nyc' },
+    // Boston
+    { name: '自由之路',            lat: 42.3554, lng: -71.0640, city: 'boston' },
+    { name: '哈佛大学',            lat: 42.3770, lng: -71.1167, city: 'boston' },
+    { name: 'MIT',               lat: 42.3601, lng: -71.0942, city: 'boston' },
+    { name: '波士顿美术博物馆',     lat: 42.3394, lng: -71.0942, city: 'boston' },
+    { name: '法纳尔厅 / 昆西市场', lat: 42.3601, lng: -71.0560, city: 'boston' },
+    { name: 'Union Oyster House', lat: 42.3609, lng: -71.0560, city: 'boston' },
+    { name: 'Legal Sea Foods',    lat: 42.3489, lng: -71.0664, city: 'boston' }
+  ];
+
+  spots.forEach(s => {
+    L.marker([s.lat, s.lng], { icon: spotIcon(colors[s.city]) })
+      .addTo(map)
+      .bindPopup(popup(s.name, s.lat, s.lng));
+  });
+</script>
+
 </body>
 </html>
